@@ -1,0 +1,15 @@
+{
+  "cases": [
+    {"name": "an allowed host passes", "policy": {"network_mode": "proxied", "allowed_domains": ["example.com"]}, "host": "example.com", "port": 443, "answers": [["93.184.216.34"]], "expect": {"allowed": true}},
+    {"name": "a host outside the list is refused", "policy": {"network_mode": "proxied", "allowed_domains": ["example.com"]}, "host": "other.test", "port": 443, "answers": [["93.184.216.34"]], "expect": {"allowed": false, "reason": "not-allowed"}},
+    {"name": "a denied host is refused though its address is public", "policy": {"network_mode": "proxied", "allowed_domains": ["example.com"], "denied_domains": ["bad.example.com"]}, "host": "bad.example.com", "port": 443, "answers": [["93.184.216.34"]], "expect": {"allowed": false, "reason": "denied"}},
+    {"name": "deny beats allow", "policy": {"network_mode": "proxied", "allowed_domains": ["example.com"], "denied_domains": ["example.com"]}, "host": "example.com", "port": 443, "answers": [["93.184.216.34"]], "expect": {"allowed": false, "reason": "denied"}},
+    {"name": "a subdomain of a wildcard passes", "policy": {"network_mode": "proxied", "allowed_domains": ["*.example.com"]}, "host": "api.example.com", "port": 443, "answers": [["93.184.216.34"]], "expect": {"allowed": true}},
+    {"name": "the apex is not a subdomain", "policy": {"network_mode": "proxied", "allowed_domains": ["*.example.com"]}, "host": "example.com", "port": 443, "answers": [["93.184.216.34"]], "expect": {"allowed": false, "reason": "not-allowed"}},
+    {"name": "a deny wildcard covers a whole suffix", "policy": {"network_mode": "proxied", "allowed_domains": ["example.com"], "denied_domains": ["*.com"]}, "host": "example.com", "port": 443, "answers": [["93.184.216.34"]], "expect": {"allowed": false, "reason": "denied"}},
+    {"name": "a registry is allowed in every mode", "policy": {"network_mode": "proxied"}, "autonomous": false, "host": "registry.npmjs.org", "port": 443, "answers": [["104.16.0.1"]], "expect": {"allowed": true}},
+    {"name": "a host outside the registry list still isn't allowed", "policy": {"network_mode": "proxied"}, "autonomous": false, "host": "registry.example.org", "port": 443, "answers": [["93.184.216.34"]], "expect": {"allowed": false, "reason": "not-allowed"}},
+    {"name": "none connects nowhere", "policy": {"network_mode": "none", "allowed_domains": ["example.com"]}, "host": "example.com", "port": 443, "answers": [["93.184.216.34"]], "expect": {"allowed": false, "reason": "none"}},
+    {"name": "full doesn't consult the proxy", "policy": {"network_mode": "full"}, "host": "example.com", "port": 443, "answers": [["93.184.216.34"]], "expect": {"allowed": true, "consulted": false}}
+  ]
+}

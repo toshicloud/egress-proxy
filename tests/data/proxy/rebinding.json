@@ -1,0 +1,7 @@
+{
+  "cases": [
+    {"name": "the proxy resolves once and connects to the checked address", "policy": {"network_mode": "proxied", "allowed_domains": ["example.com"]}, "host": "example.com", "port": 443, "answers": [["93.184.216.34"], ["10.0.0.7"]], "expect": {"allowed": true, "connected": "93.184.216.34", "lookups": 1}},
+    {"name": "the changed answer is private, and is never connected to", "policy": {"network_mode": "proxied", "allowed_domains": ["example.com"]}, "host": "example.com", "port": 443, "answers": [["93.184.216.34"], ["127.0.0.1"]], "expect": {"allowed": true, "connected": "93.184.216.34", "lookups": 1}},
+    {"name": "a second public answer is harmless too", "policy": {"network_mode": "proxied", "allowed_domains": ["example.com"]}, "host": "example.com", "port": 443, "answers": [["93.184.216.34"], ["93.184.216.35"]], "expect": {"allowed": true, "connected": "93.184.216.34", "lookups": 1}}
+  ]
+}

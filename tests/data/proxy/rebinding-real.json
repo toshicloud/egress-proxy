@@ -1,0 +1,7 @@
+{
+  "cases": [
+    {"name": "real: one lookup, the checked address", "real": true, "policy": {"network_mode": "proxied", "allowed_domains": ["rebind.test"]}, "host": "rebind.test", "answers": [["PUBLIC"], ["VICTIM"]], "expect": {"lookups": 1, "connected": "PUBLIC:PORT", "victim_connections": 0, "client_status": 200}},
+    {"name": "real: a stable public name answers", "real": true, "policy": {"network_mode": "proxied", "allowed_domains": ["rebind.test"]}, "host": "rebind.test", "answers": [["PUBLIC"]], "expect": {"lookups": 1, "connected": "PUBLIC:PORT", "victim_connections": 0, "client_status": 200}},
+    {"name": "real: a private first answer is refused", "real": true, "policy": {"network_mode": "proxied", "allowed_domains": ["rebind.test"]}, "host": "rebind.test", "answers": [["VICTIM"]], "expect": {"reason": "loopback", "victim_connections": 0, "client_status": 502}}
+  ]
+}
