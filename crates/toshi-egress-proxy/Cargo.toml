@@ -1,0 +1,28 @@
+[package]
+name = "toshi-egress-proxy"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Pure-Rust SSRF-hardened HTTP/CONNECT/TLS-terminating egress proxy with domain allowlists, header credential brokering, and streaming secret redaction"
+readme = "README.md"
+keywords = ["proxy", "egress", "ssrf", "sandbox", "security"]
+categories = ["network-programming", "web-programming::http-server"]
+include = ["src/**", "data/**", "tests/**", "Cargo.toml", "README.md", "LICENSE-*"]
+
+[dependencies]
+base64.workspace = true
+rcgen.workspace = true
+rustls.workspace = true
+rustls-native-certs.workspace = true
+serde_json.workspace = true
+toshi-egress-policy.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+serde.workspace = true
+
+[lints]
+workspace = true

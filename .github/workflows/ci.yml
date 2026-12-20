@@ -11,8 +11,12 @@ permissions:
 
 jobs:
   check:
-    name: test, clippy, doc & package
-    runs-on: ubuntu-latest
+    name: test, clippy, doc & package (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@master
@@ -20,15 +24,22 @@ jobs:
           toolchain: 1.99.1
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
-      - name: cargo test --all-targets
-        run: cargo test --all-targets
-      - name: cargo test --doc
-        run: cargo test --doc
+      - name: verify zero TLS/crypto deps in toshi-egress-policy
+        shell: bash
+        run: |
+          if cargo tree -p toshi-egress-policy | grep -E '\b(rustls|rcgen|ring|rustls-native-certs)\b'; then
+            echo "toshi-egress-policy must not depend on TLS/crypto crates" >&2
+            exit 1
+          fi
+      - name: cargo test --workspace --all-targets
+        run: cargo test --workspace --all-targets
+      - name: cargo test --workspace --doc
+        run: cargo test --workspace --doc
       - name: cargo clippy
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings
       - name: cargo doc
         env:
           RUSTDOCFLAGS: -D warnings
-        run: cargo doc --no-deps
-      - name: cargo package --list
-        run: cargo package --list
+        run: cargo doc --workspace --no-deps
+      - name: cargo package --workspace --list
+        run: cargo package --workspace --list

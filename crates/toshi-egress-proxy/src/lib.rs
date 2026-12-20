@@ -24,15 +24,19 @@
 //!
 //! `none` refuses everything. `full` doesn't use the proxy; one started in `full` filters nothing but still
 //! refuses a metadata address.
+//!
+//! Pure zero-TLS policy primitives ([`address_table`], [`domains`], [`host`], [`stream_redactor`]) live in
+//! `toshi-egress-policy` and are re-exported here for compatibility.
 
-pub mod address_table;
+#![forbid(unsafe_code)]
+
 pub mod credentials;
 pub mod decide;
-pub mod domains;
 pub mod policy;
 pub mod server;
-pub mod stream_redactor;
 pub mod tls;
+
+pub use toshi_egress_policy::{address_table, domains, host, stream_redactor};
 
 pub use address_table::{AddressClass as Class, classify};
 pub use decide::{Decision, Reason, Resolver, decide};
@@ -41,7 +45,7 @@ pub use server::{
     CancelGuard, CancelToken, CancellableUnlistedHostHook, Config, Dialer, HostApproval, OnRefusal,
     Proxy, Refused, SystemDialer, SystemResolver, UnlistedHostHook, UnlistedHostRequest,
 };
-pub use stream_redactor::{SecretRedactor, StreamingRedactor};
+pub use stream_redactor::{ExactByteMatcher, SecretRedactor, StreamingRedactor};
 
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]

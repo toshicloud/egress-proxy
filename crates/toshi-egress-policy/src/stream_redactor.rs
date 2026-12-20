@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 use std::io::{self, Read, Write};
 use std::sync::Arc;
 
-use aho_corasick::{AhoCorasick, MatchKind};
+use aho_corasick::{AhoCorasick, AhoCorasickKind, FindIter, MatchKind};
 use base64::Engine as _;
 use base64::engine::general_purpose::{STANDARD, STANDARD_NO_PAD, URL_SAFE, URL_SAFE_NO_PAD};
 use serde_json::Value;
@@ -211,6 +211,140 @@ impl StreamingRedactor {
             total = total.saturating_add(tail.len() as u64);
         }
         Ok(total)
+    }
+}
+
+/// Upper bound on total pattern bytes eligible for `aho-corasick`'s default auto/DFA selection.
+/// Above this threshold, [`ExactByteMatcher`] selects [`AhoCorasickKind::ContiguousNFA`] (with
+/// [`AhoCorasickKind::NoncontiguousNFA`] fallback) so large binary file bindings keep linear memory instead of
+/// allocating an `O(total_bytes * alphabet)` dense DFA transition table.
+const MAX_DFA_PATTERN_BYTES: usize = 4096;
+
+#[derive(Clone, Debug, Default)]
+enum ExactByteBackend {
+    #[default]
+    Empty,
+    Automaton(Arc<AhoCorasick>),
+    /// Fail-closed longest-first fallback if automaton construction ever returns an error.
+    Fallback(Arc<Vec<Vec<u8>>>),
+}
+
+/// Exact byte-pattern multi-pattern matcher backed by `aho-corasick` (`LeftmostLongest`).
+///
+/// Unlike [`SecretRedactor`], this matcher indexes arbitrary raw byte slices of any non-zero length without
+/// encoded-variant expansion, for callers that need exact byte-for-byte streaming redaction with custom
+/// replacement markers or cut boundaries.
+#[derive(Clone, Debug, Default)]
+pub struct ExactByteMatcher {
+    backend: ExactByteBackend,
+    max_pattern_len: usize,
+}
+
+impl ExactByteMatcher {
+    /// Builds a leftmost-longest matcher over raw byte patterns; empty patterns are ignored.
+    pub fn new<I, P>(patterns: I) -> Self
+    where
+        I: IntoIterator<Item = P>,
+        P: AsRef<[u8]>,
+    {
+        let mut unique: BTreeSet<Vec<u8>> = BTreeSet::new();
+        for pattern in patterns {
+            let bytes = pattern.as_ref();
+            if !bytes.is_empty() {
+                unique.insert(bytes.to_vec());
+            }
+        }
+        if unique.is_empty() {
+            return Self::default();
+        }
+        let max_pattern_len = unique.iter().map(Vec::len).max().unwrap_or(0);
+        let list: Vec<Vec<u8>> = unique.into_iter().collect();
+        let total_bytes: usize = list.iter().map(Vec::len).sum();
+        let preferred_kind =
+            (total_bytes > MAX_DFA_PATTERN_BYTES).then_some(AhoCorasickKind::ContiguousNFA);
+        let built = AhoCorasick::builder()
+            .match_kind(MatchKind::LeftmostLongest)
+            .kind(preferred_kind)
+            .build(&list)
+            .or_else(|_| {
+                AhoCorasick::builder()
+                    .match_kind(MatchKind::LeftmostLongest)
+                    .kind(Some(AhoCorasickKind::NoncontiguousNFA))
+                    .build(&list)
+            });
+        let backend = match built {
+            Ok(ac) => ExactByteBackend::Automaton(Arc::new(ac)),
+            Err(_) => {
+                let mut by_len = list;
+                by_len.sort_by_key(|p| std::cmp::Reverse(p.len()));
+                ExactByteBackend::Fallback(Arc::new(by_len))
+            }
+        };
+        Self {
+            backend,
+            max_pattern_len,
+        }
+    }
+
+    /// Whether no patterns are loaded.
+    pub fn is_empty(&self) -> bool {
+        matches!(self.backend, ExactByteBackend::Empty)
+    }
+
+    /// Longest compiled pattern in bytes (`0` when empty).
+    pub fn max_pattern_len(&self) -> usize {
+        self.max_pattern_len
+    }
+
+    /// Non-overlapping leftmost-longest match spans `(start, end)` in `input`.
+    pub fn find_iter<'a>(&'a self, input: &'a [u8]) -> impl Iterator<Item = (usize, usize)> + 'a {
+        match &self.backend {
+            ExactByteBackend::Empty => ExactByteMatchIter::Empty,
+            ExactByteBackend::Automaton(ac) => ExactByteMatchIter::Automaton(ac.find_iter(input)),
+            ExactByteBackend::Fallback(patterns) => ExactByteMatchIter::Fallback {
+                patterns,
+                input,
+                at: 0,
+            },
+        }
+    }
+}
+
+enum ExactByteMatchIter<'a> {
+    Empty,
+    Automaton(FindIter<'a, 'a>),
+    Fallback {
+        patterns: &'a [Vec<u8>],
+        input: &'a [u8],
+        at: usize,
+    },
+}
+
+impl Iterator for ExactByteMatchIter<'_> {
+    type Item = (usize, usize);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        match self {
+            ExactByteMatchIter::Empty => None,
+            ExactByteMatchIter::Automaton(iter) => iter.next().map(|m| (m.start(), m.end())),
+            ExactByteMatchIter::Fallback {
+                patterns,
+                input,
+                at,
+            } => {
+                while *at < input.len() {
+                    let rest = &input[*at..];
+                    if let Some(pat) = patterns.iter().find(|p| rest.starts_with(p)) {
+                        let start = *at;
+                        let end = start + pat.len();
+                        *at = end;
+                        return Some((start, end));
+                    }
+                    *at += 1;
+                }
+                None
+            }
+        }
     }
 }
 
@@ -523,5 +657,40 @@ mod tests {
             assert_eq!(String::from_utf8(writer).unwrap(), expected, "step {step}");
             assert_eq!(written, expected.len() as u64, "step {step}");
         }
+    }
+
+    #[test]
+    fn exact_byte_matcher_handles_short_binary_and_leftmost_longest() {
+        let matcher = ExactByteMatcher::new([b"".as_slice(), b"ab", b"abcd", b"\xff\x00"]);
+        assert!(!matcher.is_empty());
+        assert_eq!(matcher.max_pattern_len(), 4);
+        let matches: Vec<(usize, usize)> = matcher.find_iter(b"x abcd ab \xff\x00 y").collect();
+        assert_eq!(matches, vec![(2, 6), (7, 9), (10, 12)]);
+        assert!(ExactByteMatcher::new([b"".as_slice()]).is_empty());
+    }
+
+    #[test]
+    fn exact_byte_matcher_uses_bounded_memory_nfa_for_large_full_alphabet_binding() {
+        // 256 KiB high-entropy pattern spanning all 256 byte values (0x00..=0xFF).
+        let big: Vec<u8> = (0..262_144usize)
+            .map(|i| ((i.wrapping_mul(131) ^ (i >> 8)) & 0xFF) as u8)
+            .collect();
+        let matcher = ExactByteMatcher::new([big.as_slice()]);
+        assert_eq!(matcher.max_pattern_len(), big.len());
+        match &matcher.backend {
+            ExactByteBackend::Automaton(ac) => {
+                assert_ne!(
+                    ac.kind(),
+                    AhoCorasickKind::DFA,
+                    "large binary binding must not allocate a dense DFA transition table"
+                );
+            }
+            other => panic!("expected NFA automaton backend, got {other:?}"),
+        }
+        let mut haystack = b"prefix:".to_vec();
+        haystack.extend_from_slice(&big);
+        haystack.extend_from_slice(b":suffix");
+        let spans: Vec<(usize, usize)> = matcher.find_iter(&haystack).collect();
+        assert_eq!(spans, vec![(7, 7 + big.len())]);
     }
 }

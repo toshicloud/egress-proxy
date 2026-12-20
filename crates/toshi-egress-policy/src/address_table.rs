@@ -13,6 +13,9 @@ use serde_json::Value;
 
 mod addresses;
 
+pub use crate::host::{
+    canonical_public_domain_pattern, canonical_public_host, is_strict_public_https_url,
+};
 pub use addresses::{Family, ROWS, Row as GeneratedRow};
 
 /// The bundled address table JSON.
