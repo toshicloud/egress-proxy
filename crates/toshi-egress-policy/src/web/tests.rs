@@ -655,6 +655,48 @@ fn check_url_egress_with_policy_handles_allow_deny_mixed_dns_and_canonical_hosts
 }
 
 #[test]
+fn eks_pod_identity_endpoints_are_metadata_in_every_mode_as_literals_and_as_answers() {
+    let deny = WebPrivateNetworkPolicy {
+        mode: PrivateNetworkMode::Deny,
+        allow_private_hosts: vec![
+            "box.mesh.internal".into(),
+            "fd00:ec2::23".into(),
+            "169.254.170.23".into(),
+        ],
+    };
+    for policy in [WebPrivateNetworkPolicy::default(), deny] {
+        for raw in [
+            "https://[fd00:ec2::23]/v1/credentials",
+            "http://[fd00:0ec2:0::0023]/v1/credentials",
+            "http://169.254.170.23/v1/credentials",
+            "http://[::ffff:169.254.170.23]/v1/credentials",
+        ] {
+            let url = ParsedUrl::parse(raw).unwrap();
+            let refusal = check_url_egress_with_policy(&url, None, &[], &policy, None).unwrap_err();
+            assert_eq!(reason(&refusal), Reason::Metadata, "{raw} {policy:?}");
+        }
+        let url = ParsedUrl::parse("https://box.mesh.internal/").unwrap();
+        for address in ["fd00:ec2::23", "169.254.170.23"] {
+            let resolver = Fixed::new(&["fd01:115c:a1e0::1", address]);
+            assert_eq!(
+                check_url_egress_with_policy(&url, None, &[], &policy, Some(&resolver)),
+                Err(WebEgressRefusal::Metadata {
+                    host: "box.mesh.internal".into(),
+                    address: Some(ip(address)),
+                }),
+                "{policy:?}"
+            );
+        }
+        let private = Fixed::new(&["fd00:ec2::24"]);
+        assert_eq!(
+            check_url_egress_with_policy(&url, None, &[], &policy, Some(&private)),
+            Ok(Some(vec![ip("fd00:ec2::24")])),
+            "a neighbour keeps its own class: {policy:?}"
+        );
+    }
+}
+
+#[test]
 fn each_parse_error_names_its_cause_and_never_repeats_the_url() {
     for (raw, error) in [
         ("  ", UrlParseError::Empty),

@@ -22,11 +22,14 @@ pub use addresses::{Family, ROWS, Row as GeneratedRow};
 pub const TABLE: &str = include_str!("../data/egress-addresses.json");
 
 /// Cloud metadata endpoints refused regardless of source: AWS/GCP/Azure IMDS, AWS IPv6 IMDS,
-/// AWS ECS task metadata, and Alibaba Cloud metadata (constructed from octets).
-const METADATA: [IpAddr; 4] = [
+/// AWS ECS task metadata, AWS EKS Pod Identity credentials (IPv4 and IPv6), and Alibaba Cloud metadata
+/// (constructed from octets).
+const METADATA: [IpAddr; 6] = [
     IpAddr::V4(Ipv4Addr::new(169, 254, 169, 254)),
     IpAddr::V6(Ipv6Addr::new(0xfd00, 0x0ec2, 0, 0, 0, 0, 0, 0x0254)),
     IpAddr::V4(Ipv4Addr::new(169, 254, 170, 2)),
+    IpAddr::V4(Ipv4Addr::new(169, 254, 170, 23)),
+    IpAddr::V6(Ipv6Addr::new(0xfd00, 0x0ec2, 0, 0, 0, 0, 0, 0x0023)),
     IpAddr::V4(Ipv4Addr::new(100, 100, 100, 200)),
 ];
 
@@ -507,6 +510,11 @@ mod tests {
             ("169.254.169.254", AddressClass::Metadata),
             ("169.254.170.2", AddressClass::Metadata),
             ("fd00:ec2::254", AddressClass::Metadata),
+            ("169.254.170.23", AddressClass::Metadata),
+            ("::ffff:169.254.170.23", AddressClass::Metadata),
+            ("fd00:ec2::23", AddressClass::Metadata),
+            ("169.254.170.24", AddressClass::LinkLocal),
+            ("fd00:ec2::24", AddressClass::Private),
             ("::ffff:8.8.8.8", AddressClass::Public),
             ("::ffff:127.0.0.1", AddressClass::Loopback),
             ("64:ff9b::8.8.8.8", AddressClass::Public),

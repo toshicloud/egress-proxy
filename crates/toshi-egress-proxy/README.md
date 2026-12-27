@@ -14,10 +14,10 @@ crate and are re-exported here for compatibility.
 - **SSRF IP/CIDR classification & DNS rebinding protection (`classify`,
   `decide`)**: classifies resolved IPv4 and IPv6 addresses against the bundled
   IANA special-purpose address registries and cloud metadata endpoints
-  (AWS/GCP/Azure IMDS, IPv6 IMDS, ECS task metadata, Alibaba metadata —
-  including IPv4-mapped, SIIT, NAT64, 6to4, and Teredo forms). The proxy
-  resolves each host once and dials only an inspected address so DNS rebinding
-  cannot bypass policy.
+  (AWS/GCP/Azure IMDS, IPv6 IMDS, ECS task metadata, EKS Pod Identity, Alibaba
+  metadata — including IPv4-mapped, SIIT, NAT64, 6to4, and Teredo forms). The
+  proxy resolves each host once and dials only an inspected address so DNS
+  rebinding cannot bypass policy.
 - **Domain allow/deny rules & package registry presets (`Policy`, `domains`,
   `default_registries`)**: supports exact host matches, `*.suffix` subdomain
   wildcards (never matching the apex or IP literals), IP literal rules, and

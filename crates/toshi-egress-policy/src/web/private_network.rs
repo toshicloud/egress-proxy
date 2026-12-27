@@ -107,7 +107,7 @@ pub fn canonical_private_host_rule(raw: &str) -> Result<String, &'static str> {
 /// - IPv4 shared address space / CGNAT (RFC 6598; cloud metadata endpoints inside that block
 ///   are rejected as `AddressClass::Metadata` first)
 /// - IPv6 unique-local (`fc00::/7`, RFC 4193; cloud IPv6 metadata `fd00:ec2::254`
-///   is rejected as `AddressClass::Metadata` first)
+///   and `fd00:ec2::23` are rejected as `AddressClass::Metadata` first)
 /// - Dual-stack IPv4-mapped forms (`::ffff:0:0/96` only) of the permitted IPv4 ranges above
 ///
 /// Hard-denied always: cloud metadata, link-local (`169.254.0.0/16`, `fe80::/10`),
@@ -330,6 +330,8 @@ mod tests {
             "169.254.169.254",
             "169.254.170.2",
             "fd00:ec2::254",
+            "169.254.170.23",
+            "fd00:ec2::23",
             "::ffff:169.254.169.254",
             "::ffff:169.254.170.2",
             "64:ff9b::169.254.169.254",
@@ -383,6 +385,9 @@ mod tests {
             ("*.sub.github.io", "*.sub.github.io"),
             ("foo.github.io", "foo.github.io"),
             ("*.www.ck", "*.www.ck"),
+            ("*.city.kawasaki.jp", "*.city.kawasaki.jp"),
+            ("*.example.com", "*.example.com"),
+            ("*.corp.example.co.uk", "*.corp.example.co.uk"),
             ("localhost", "localhost"),
             ("nas.local", "nas.local"),
             ("10.0.0.5", "10.0.0.5"),
@@ -419,6 +424,8 @@ mod tests {
             "*.herokuapp.com",
             "*.appspot.com",
             "*.foo.ck",
+            "*.kawasaki.jp",
+            "*.compute.amazonaws.com",
             "*.0.0.1",
             "*.127.0.0.1",
             "*.*.example.internal",

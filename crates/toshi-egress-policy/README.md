@@ -12,8 +12,8 @@ loopback HTTP/`CONNECT`/TLS-terminating proxy, see `toshi-egress-proxy`.
 - **SSRF IP/CIDR classification (`address_table`, `classify`, `Class`)**:
   classifies IPv4 and IPv6 addresses against the bundled IANA special-purpose
   address registries and cloud metadata endpoints (AWS/GCP/Azure IMDS, IPv6
-  IMDS, ECS task metadata, Alibaba metadata — including IPv4-mapped, SIIT,
-  NAT64, 6to4, and Teredo forms).
+  IMDS, ECS task metadata, EKS Pod Identity, Alibaba metadata — including
+  IPv4-mapped, SIIT, NAT64, 6to4, and Teredo forms).
 - **Domain rules (`domains`)**: exact host matches, `*.suffix` subdomain
   wildcards (never matching the apex or IP literals), IP literal rules, and
   deny-beats-allow precedence.
