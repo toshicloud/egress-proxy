@@ -85,7 +85,7 @@ fn is_valid_port(port: &str) -> bool {
         && matches!(port.parse::<u16>(), Ok(1..=65_535))
 }
 
-fn is_valid_rfc1123_host(host: &str) -> bool {
+pub(crate) fn is_valid_rfc1123_host(host: &str) -> bool {
     (1..=253).contains(&host.len())
         && host.split('.').all(|label| {
             (1..=63).contains(&label.len())
@@ -98,7 +98,7 @@ fn is_valid_rfc1123_host(host: &str) -> bool {
 }
 
 /// Reject alternate numeric spellings that URL parsers can interpret as IPv4 addresses.
-fn is_numeric_ipv4_shorthand(host: &str) -> bool {
+pub(crate) fn is_numeric_ipv4_shorthand(host: &str) -> bool {
     host.split('.').all(|label| {
         if let Some(hex) = label
             .strip_prefix("0x")
