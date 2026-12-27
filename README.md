@@ -7,13 +7,14 @@ workspace.
 
 | Crate | Purpose | TLS / crypto deps |
 | --- | --- | --- |
-| [`toshi-egress-policy`](crates/toshi-egress-policy) | SSRF IP/CIDR classification, domain allow/deny matching, public host/HTTPS URL validation, and streaming secret redaction (`SecretRedactor`, `StreamingRedactor`, `ExactByteMatcher`) | None (`aho-corasick`, `base64`, `serde_json` only) |
+| [`toshi-egress-policy`](crates/toshi-egress-policy) | SSRF IP/CIDR classification, domain allow/deny matching, public host/HTTPS URL validation, web URL parsing with private-network and public-suffix policy (`web`), and streaming secret redaction (`SecretRedactor`, `StreamingRedactor`, `ExactByteMatcher`) | None (`aho-corasick`, `base64`, `psl`, `serde`, `serde_json` only) |
 | [`toshi-egress-proxy`](crates/toshi-egress-proxy) | Loopback HTTP/`CONNECT` proxy, single-lookup DNS rebinding protection, interactive unlisted-host approval hooks, and TLS-terminating header credential brokering (re-exports `toshi-egress-policy`) | `rustls`, `rcgen`, `rustls-native-certs`, `zeroize` |
 
 ## Usage
 
 Depend only on `toshi-egress-policy` when you need IP classification, host
-validation, or secret redaction without TLS or networking dependencies:
+validation, web URL egress checks, or secret redaction without TLS or networking
+dependencies:
 
 ```toml
 [dependencies]
